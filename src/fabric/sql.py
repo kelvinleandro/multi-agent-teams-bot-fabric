@@ -94,7 +94,7 @@ class FabricSQLClientImpl(FabricSQLClient):
         query = """
             SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE
             FROM INFORMATION_SCHEMA.COLUMNS
-            WHERE TABLE_NAME = ?
+            WHERE TABLE_NAME = :table_name
             ORDER BY ORDINAL_POSITION
         """
         rows = self.fetch_all(query, {"table_name": table_name})

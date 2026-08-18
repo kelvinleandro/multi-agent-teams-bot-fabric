@@ -40,7 +40,7 @@ Create a `.env` file in the root directory (you can use `.env.example` as a temp
 ```ini
 OPENAI_API_KEY="sk-..."
 FABRIC_LAKEHOUSE="YourLakehouseName"
-FABRIC_SQL_CONN_STRING="xxxxx.datawarehouse.pbidedicated.windows.net"
+FABRIC_SQL_CONN_STRING="xxxxx.datawarehouse.fabric.microsoft.com"
 
 # For Server-to-Server authentication (Service Principal):
 AD_APP_ID="your-azure-ad-app-id"
