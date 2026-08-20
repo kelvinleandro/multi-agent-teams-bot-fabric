@@ -1,10 +1,11 @@
-from typing import Literal
+import operator
+from typing import Annotated, Literal
 
 from typing_extensions import TypedDict
 
 
 class AgentState(TypedDict):
     user_input: str
-    next_agent: Literal["sales", "customer", "general", "supervisor", "end"] | None
-    agent_name: str
+    tasks: list[dict[str, str]]
+    responses: Annotated[list[str], operator.add]
     last_response: str

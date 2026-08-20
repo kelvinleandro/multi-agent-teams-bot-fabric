@@ -21,12 +21,18 @@ async def handle_message(ctx: ActivityContext[MessageActivity]):
     await ctx.reply(TypingActivityInput())
 
     message_text = (ctx.activity.text or "").strip()
+    # print the name of whos sending the message
+    print(f"User: {ctx.activity.from_}")
     if not message_text:
         await ctx.send("Please send a message so I can route it to the appropriate agent.")
         return
 
-    response = run_agent_workflow(message_text)
-    answer = response.get("last_response", "Sem resposta.")
+    try:
+        response = run_agent_workflow(message_text)
+        answer = response.get("last_response", "Sem resposta.")
+    except Exception as e:
+        print(e)
+        answer = "Erro ao processar mensagem."
     await ctx.send(answer)
 
 

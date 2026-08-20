@@ -11,5 +11,7 @@ Routing guidelines:
 - logistics: questions about shippers, freight costs, delayed orders.
 - general: questions not related to the topics above.
 
-Answer only with one of the valid categories.
+Important:
+- If the user asks multiple distinct questions, you must break them down into separate tasks and assign each question to the correct agent.
+- Output the breakdown strictly according to the requested JSON schema.
 """

@@ -1,9 +1,11 @@
 import os
-from typing import Any
+from typing import Any, Literal
 
+from pydantic import BaseModel, Field
 from langchain_core.prompts import PromptTemplate
 from langchain_openai import ChatOpenAI
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import Send
 
 from langchain.agents import create_agent
 from src.agents.state import AgentState
@@ -50,25 +52,54 @@ from src.agents.tools.logistics import (
 from src.fabric.sql import FabricSQLClientImpl
 
 
-def route_request(message: str) -> str:
+class Task(BaseModel):
+    agent_name: Literal["sales", "customer", "inventory", "hr", "logistics", "general"] = Field(
+        description="The agent specialized to answer this question."
+    )
+    question: str = Field(description="The specific question for this agent.")
+
+class RoutePlan(BaseModel):
+    tasks: list[Task] = Field(description="List of tasks to be routed to specialists.")
+
+def supervisor_node(state: AgentState) -> dict[str, Any]:
     model = ChatOpenAI(
         model="gpt-4o-mini",
         temperature=0,
     )
-
-    prompt = PromptTemplate.from_template(SUPERVISOR_PROMPT + "\n\nMensagem do usuário: {message}")
-    result = model.invoke(prompt.format(message=message)).content.strip().lower()
-    return result
-
-
-def supervisor_node(state: AgentState) -> dict[str, Any]:
+    
+    agent = create_agent(
+        model=model,
+        tools=[],
+        system_prompt=SUPERVISOR_PROMPT,
+        response_format=RoutePlan
+    )
+    
     user_input = state.get("user_input", "")
-    next_agent = route_request(user_input)
+    result = agent.invoke({"messages": [("user", user_input)]})
+    
+    plan: RoutePlan = result.get("structured_response")
+    
+    merged_tasks = {}
+    if plan and plan.tasks:
+        for task in plan.tasks:
+            if task.agent_name in merged_tasks:
+                merged_tasks[task.agent_name] += " " + task.question
+            else:
+                merged_tasks[task.agent_name] = task.question
+                
+    final_tasks = [{"agent_name": k, "question": v} for k, v in merged_tasks.items()]
+    
     return {
-        "agent_name": "supervisor",
-        "next_agent": next_agent,
-        "last_response": f"Encaminhando para o agente {next_agent}.",
+        "tasks": final_tasks,
     }
+
+def route_tasks(state: AgentState):
+    tasks = state.get("tasks", [])
+    if not tasks:
+        return END
+    
+    # Fan-out to agents dynamically using Send API
+    return [Send(task["agent_name"], {"user_input": task["question"]}) for task in tasks]
 
 
 def _run_specialist_agent(state: AgentState, tools: list[Any], system_prompt: str, agent_name: str) -> dict[str, Any]:
@@ -79,10 +110,9 @@ def _run_specialist_agent(state: AgentState, tools: list[Any], system_prompt: st
     agent = create_agent(model=model, tools=tools, system_prompt=system_prompt)
     result = agent.invoke({"messages": [("user", state.get("user_input", ""))]})
     final_message = result["messages"][-1].content if result.get("messages") else "Sem resposta do especialista."
+    
     return {
-        "agent_name": agent_name,
-        "next_agent": "end",
-        "last_response": final_message,
+        "responses": [f"[{agent_name}]: {final_message}"]
     }
 
 
@@ -160,18 +190,34 @@ def general_node(state: AgentState) -> dict[str, Any]:
     request = state.get("user_input", "")
     prompt_template = PromptTemplate.from_template(GENERAL_PROMPT + "\n\nSolicitação: {request}")
     response = model.invoke(prompt_template.format(request=request))
+    content = getattr(response, "content", str(response))
     return {
-        "agent_name": "general",
-        "next_agent": "end",
-        "last_response": getattr(response, "content", str(response)),
+        "responses": [f"[general]: {content}"]
     }
 
 
-def should_continue(state: AgentState) -> str:
-    next_agent = state.get("next_agent")
-    if next_agent in {"sales", "customer", "inventory", "hr", "logistics", "general"}:
-        return next_agent
-    return END
+def synthesizer_node(state: AgentState) -> dict[str, Any]:
+    responses = state.get("responses", [])
+    
+    # If only 1 agent was called, bypass synthesis
+    if len(state.get("tasks", [])) <= 1 and responses:
+        content = responses[0]
+        if content.startswith("[") and "]: " in content:
+            content = content.split("]: ", 1)[1]
+        return {"last_response": content}
+        
+    model = ChatOpenAI(
+        model="gpt-4o-mini",
+        temperature=0,
+    )
+    
+    prompt = f"The user asked: {state.get('user_input')}\n\nHere are the answers from the specialists:\n"
+    for r in responses:
+        prompt += f"- {r}\n"
+    prompt += "\nPlease consolidate this information into a single clear and cohesive response in the same language as the user's request."
+    
+    result = model.invoke(prompt)
+    return {"last_response": result.content}
 
 
 def create_agent_graph() -> StateGraph:
@@ -183,29 +229,26 @@ def create_agent_graph() -> StateGraph:
     graph.add_node("hr", hr_node)
     graph.add_node("logistics", logistics_node)
     graph.add_node("general", general_node)
+    graph.add_node("synthesizer", synthesizer_node)
     
     graph.add_edge(START, "supervisor")
+    
+    # Fan-out dynamically
     graph.add_conditional_edges(
         "supervisor",
-        should_continue,
-        {
-            "sales": "sales",
-            "customer": "customer",
-            "inventory": "inventory",
-            "hr": "hr",
-            "logistics": "logistics",
-            "general": "general",
-            END: END
-        },
+        route_tasks,
+        ["sales", "customer", "inventory", "hr", "logistics", "general"]
     )
     
-    # All specialists now terminate the workflow directly
-    graph.add_edge("sales", END)
-    graph.add_edge("customer", END)
-    graph.add_edge("inventory", END)
-    graph.add_edge("hr", END)
-    graph.add_edge("logistics", END)
-    graph.add_edge("general", END)
+    # Fan-in to synthesizer
+    graph.add_edge("sales", "synthesizer")
+    graph.add_edge("customer", "synthesizer")
+    graph.add_edge("inventory", "synthesizer")
+    graph.add_edge("hr", "synthesizer")
+    graph.add_edge("logistics", "synthesizer")
+    graph.add_edge("general", "synthesizer")
+    
+    graph.add_edge("synthesizer", END)
     
     return graph
 
@@ -214,8 +257,8 @@ def run_agent_workflow(user_input: str) -> dict[str, Any]:
     graph = create_agent_graph().compile()
     result = graph.invoke({
         "user_input": user_input,
-        "next_agent": None,
-        "agent_name": "supervisor",
+        "tasks": [],
+        "responses": [],
         "last_response": "",
     })
     return result
