@@ -2,6 +2,7 @@
 
 from typing import Any
 
+import toon_format
 from langchain_core.tools import tool
 
 from src.fabric.sql import FabricSQLClient
@@ -24,7 +25,7 @@ def build_list_tables_tool(fabric_client: FabricSQLClient):
 
 def build_show_schema_tool(fabric_client: FabricSQLClient):
     @tool
-    def show_schema(table_name: str) -> dict[str, Any]:
+    def show_schema(table_name: str) -> str:
         """Display the columns and types for a specific table in the agent's allowed table scope.
 
         Inputs:
@@ -38,6 +39,6 @@ def build_show_schema_tool(fabric_client: FabricSQLClient):
         table = (table_name or "").strip()
         if not table:
             raise ValueError("table_name is required.")
-        return fabric_client.show_schema(table)
+        return toon_format.encode(fabric_client.show_schema(table))
 
     return show_schema

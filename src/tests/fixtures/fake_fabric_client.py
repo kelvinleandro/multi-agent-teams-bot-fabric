@@ -1,7 +1,8 @@
 from typing import Any
+from src.fabric.sql import FabricSQLClient
 
 
-class FakeFabricClient:
+class FakeFabricClient(FabricSQLClient):
     def __init__(self, rows: list[dict[str, Any]] | None = None):
         self.rows = rows or [{"product_name": "Chai", "total": 1000.0}]
         self.executed = []

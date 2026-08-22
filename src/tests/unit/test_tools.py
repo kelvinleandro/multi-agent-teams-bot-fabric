@@ -2,6 +2,7 @@ from src.agents.tools.metadata import build_list_tables_tool, build_show_schema_
 from src.agents.tools.sales import build_get_top_products_tool
 from src.agents.tools.hr import build_get_top_employees_by_sales_tool
 from src.tests.fixtures.fake_fabric_client import FakeFabricClient
+import toon_format
 
 
 def test_list_tables_returns_dynamic_fabric_metadata():
@@ -17,7 +18,7 @@ def test_show_schema_returns_table_metadata_from_fabric():
     client = FakeFabricClient()
     show_schema = build_show_schema_tool(client)
 
-    schema = show_schema.invoke({"table_name": "products"})
+    schema = toon_format.decode(show_schema.invoke({"table_name": "products"}))
     assert schema["table"] == "products"
     assert "product_id" in schema["columns"]
 
@@ -31,7 +32,7 @@ def test_show_schema_returns_table_metadata_from_fabric():
 def test_get_top_products_uses_predefined_query_and_validated_params():
     client = FakeFabricClient()
     get_top_products = build_get_top_products_tool(client)
-    result = get_top_products.invoke({"year": 1997, "limit": 5})
+    result = toon_format.decode(get_top_products.invoke({"year": 1997, "limit": 5}))
 
     assert result["rows"][0]["product_name"] == "Chai"
     assert result["rows"][0]["total"] == 1000.0
@@ -42,7 +43,7 @@ def test_get_top_products_uses_predefined_query_and_validated_params():
 def test_get_top_employees_by_sales():
     client = FakeFabricClient()
     get_top_employees = build_get_top_employees_by_sales_tool(client)
-    result = get_top_employees.invoke({"year": 1997, "limit": 3})
+    result = toon_format.decode(get_top_employees.invoke({"year": 1997, "limit": 3}))
 
     assert "top_employees_by_sales" in result["query_name"]
     assert client.executed[0]["params"] == {"year": 1997, "limit": 3}

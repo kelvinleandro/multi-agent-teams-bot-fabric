@@ -1,5 +1,6 @@
 from typing import Any
 
+import toon_format
 from langchain_core.tools import tool
 
 from src.fabric.queries.inventory import build_inventory_params, get_inventory_query
@@ -8,7 +9,7 @@ from src.fabric.sql import FabricSQLClient
 
 def build_get_low_stock_products_tool(fabric_client: FabricSQLClient):
     @tool
-    def get_low_stock_products(threshold: int = 10) -> dict[str, Any]:
+    def get_low_stock_products(threshold: int = 10) -> str:
         """Return products that have low stock (units_in_stock + units_on_order <= threshold).
 
         Parameters:
@@ -20,14 +21,14 @@ def build_get_low_stock_products_tool(fabric_client: FabricSQLClient):
         query = get_inventory_query("low_stock_products")
         params = build_inventory_params(threshold=threshold)
         rows = fabric_client.fetch_all(query, params=params)
-        return {"query_name": "low_stock_products", "params": params, "rows": rows}
+        return toon_format.encode({"query_name": "low_stock_products", "params": params, "rows": rows})
 
     return get_low_stock_products
 
 
 def build_get_products_by_supplier_tool(fabric_client: FabricSQLClient):
     @tool
-    def get_products_by_supplier(supplier_name: str) -> dict[str, Any]:
+    def get_products_by_supplier(supplier_name: str) -> str:
         """Return products provided by a specific supplier.
 
         Parameter:
@@ -39,17 +40,17 @@ def build_get_products_by_supplier_tool(fabric_client: FabricSQLClient):
         query = get_inventory_query("products_by_supplier")
         params = build_inventory_params(supplier_name=supplier_name)
         rows = fabric_client.fetch_all(query, params=params)
-        return {"query_name": "products_by_supplier", "params": params, "rows": rows}
+        return toon_format.encode({"query_name": "products_by_supplier", "params": params, "rows": rows})
 
     return get_products_by_supplier
 
 
 def build_get_discontinued_products_tool(fabric_client: FabricSQLClient):
     @tool
-    def get_discontinued_products() -> dict[str, Any]:
+    def get_discontinued_products() -> str:
         """Return a list of discontinued products."""
         query = get_inventory_query("discontinued_products")
         rows = fabric_client.fetch_all(query)
-        return {"query_name": "discontinued_products", "params": {}, "rows": rows}
+        return toon_format.encode({"query_name": "discontinued_products", "params": {}, "rows": rows})
 
     return get_discontinued_products
