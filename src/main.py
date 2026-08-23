@@ -37,7 +37,7 @@ async def handle_message(ctx: ActivityContext[MessageActivity]):
 
 
 def main() -> None:
-    asyncio.run(app.start(), debug=True)
+    asyncio.run(app.start())
 
 
 if __name__ == "__main__":

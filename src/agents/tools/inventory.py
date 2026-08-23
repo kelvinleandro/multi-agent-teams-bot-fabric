@@ -54,3 +54,22 @@ def build_get_discontinued_products_tool(fabric_client: FabricSQLClient):
         return toon_format.encode({"query_name": "discontinued_products", "params": {}, "rows": rows})
 
     return get_discontinued_products
+
+
+def build_get_product_stock_tool(fabric_client: FabricSQLClient):
+    @tool
+    def get_product_stock(product_name: str) -> str:
+        """Return the current stock level for a specific product by its exact name.
+
+        Parameter:
+        - product_name: the exact product name, for example 'Chai' or 'Manjimup Dried Apples'.
+        """
+        if not product_name or not product_name.strip():
+            raise ValueError("product_name must be provided.")
+
+        query = get_inventory_query("product_stock")
+        params = build_inventory_params(product_name=product_name)
+        rows = fabric_client.fetch_all(query, params=params)
+        return toon_format.encode({"query_name": "product_stock", "params": params, "rows": rows})
+
+    return get_product_stock

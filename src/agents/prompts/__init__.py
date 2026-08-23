@@ -4,7 +4,7 @@ from .hr import HR_PROMPT
 from .inventory import INVENTORY_PROMPT
 from .logistics import LOGISTICS_PROMPT
 from .sales import SALES_PROMPT
-from .supervisor import SUPERVISOR_PROMPT
+from .orchestrator import ORCHESTRATOR_PROMPT
 
 __all__ = [
     "CUSTOMER_PROMPT",
@@ -13,5 +13,5 @@ __all__ = [
     "INVENTORY_PROMPT",
     "LOGISTICS_PROMPT",
     "SALES_PROMPT",
-    "SUPERVISOR_PROMPT",
+    "ORCHESTRATOR_PROMPT",
 ]

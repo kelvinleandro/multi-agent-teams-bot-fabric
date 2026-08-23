@@ -19,6 +19,11 @@ INVENTORY_QUERIES: dict[str, str] = {
         FROM products
         WHERE discontinued = 1
         ORDER BY product_name
+    """,
+    "product_stock": """
+        SELECT product_id, product_name, units_in_stock, units_on_order, reorder_level
+        FROM products
+        WHERE product_name = :product_name
     """
 }
 
